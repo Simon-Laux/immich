@@ -3,6 +3,8 @@ import type { UserInfoResponse } from 'openid-client' with { 'resolution-mode': 
 import { OAuthTokenEndpointAuthMethod } from 'src/enum';
 import { LoggingRepository } from 'src/repositories/logging.repository';
 
+import { readFile } from 'node:fs/promises';
+
 export type OAuthConfig = {
   clientId: string;
   clientSecret?: string;
@@ -101,7 +103,7 @@ export class OAuthRepository {
   private async getClient({
     issuerUrl,
     clientId,
-    clientSecret,
+    clientSecret: rawClientSecret,
     profileSigningAlgorithm,
     signingAlgorithm,
     tokenEndpointAuthMethod,
@@ -109,6 +111,17 @@ export class OAuthRepository {
   }: OAuthConfig) {
     try {
       const { allowInsecureRequests, discovery } = await import('openid-client');
+
+      // hacky version as Proof of concept
+      // we need to make this pretty later,
+      // like introduce a new alternative config key called clientSecretFile
+      let clientSecret = rawClientSecret;
+      if (rawClientSecret?.startsWith('/')) {
+        // This is really just for debugging, you schould never log secrets in Production
+        this.logger.log('client secret seems to be filepath', { rawClientSecret });
+        clientSecret = await readFile(rawClientSecret, 'utf8');
+      }
+
       return await discovery(
         new URL(issuerUrl),
         clientId,
